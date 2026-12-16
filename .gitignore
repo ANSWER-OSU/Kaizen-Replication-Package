@@ -1,2 +1,9 @@
 # duplicate fuzzer files whose ':' was stored as U+F03A by WSL
-results/RQ3/crash_results/**/**
+results/RQ4/crash_results/**/**
+
+# Python cache
+__pycache__/
+
+# RQ3 working files not part of the package
+results/RQ3/plot_compilation_errors.py
+results/RQ3/table5_updated.md

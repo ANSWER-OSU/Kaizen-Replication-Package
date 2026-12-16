@@ -1,1 +1,2 @@
-This folder contains the code and data required to replicate the results of **RQ4: How does translation granularity (kernel vs full-program) affect LLM translation success and error profiles?**
+This folder contains the data required to replicate the results of **RQ3: What semantic errors survive compilation in LLM-translated HPC applications, and how effective is
+Kaizen in exposing them?**
