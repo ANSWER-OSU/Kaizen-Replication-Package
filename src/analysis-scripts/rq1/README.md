@@ -3,7 +3,7 @@
 Reproduces the RQ1 text and Fig. 8, and the "excluding assert" numbers in the Threats to Validity.
 
 ```bash
-./run.sh      # python3 scripts/rq1_analysis.py, then Rscript scripts/rq1_glmm.R
+./run.sh      # python3 scripts/rq1_analysis.py
 ```
 
 ## Data (`data/`)
@@ -18,8 +18,7 @@ Reproduces the RQ1 text and Fig. 8, and the "excluding assert" numbers in the Th
 
 | Script | Computes |
 |---|---|
-| `rq1_analysis.py` | Compile and correct rates with 95% cluster-bootstrap CIs; conventional and Kaizen verdicts (exact McNemar test); metamorphic relation violations, also without assert; translator comparison (Friedman, Holm-adjusted Wilcoxon signed-rank, Vargha-Delaney A12); variability across mutation runs (per-run correctness and ranges, descriptive); Fig. 8. |
-| `rq1_glmm.R` | Binomial mixed-effects model comparing FT-CodeLlama-13B and FT-HPC-Coder-6.7B (random intercepts for application, application x run, and application x translator). Reads `results/rq1_long.csv`. |
+| `rq1_analysis.py` | Compile and correct rates with 95% cluster-bootstrap CIs; conventional and Kaizen verdicts (exact McNemar test); metamorphic relation violations, also without assert; translator comparison (Friedman test, two-sided Wilcoxon signed-rank tests with Holm adjustment, Vargha-Delaney A12); variability across mutation runs (per-run correctness and ranges, descriptive); Fig. 8. |
 
 ## Outputs (`results/`)
 
@@ -30,20 +29,22 @@ Reproduces the RQ1 text and Fig. 8, and the "excluding assert" numbers in the Th
 | `rq1_table.tex` | Fig. 8 |
 | `rq1_per_app.csv` | Per translator and application: original outcome (--, C, D, G); programs (the original and its variants), compiled, and correct; mean and SD of the compile and correct rates over runs |
 | `mr_violations.csv` | Metamorphic relation violations and reverse cases per pair, with violations per run |
-| `rq1_long.csv` | Counts per translator, application, and run (input to the mixed model) |
-| `rq1_glmm.txt` | Mixed-effects model and odds ratio |
+| `rq1_long.csv` | Counts per translator, application, and run, in long format |
 
 ## Statistical choices
 
 - Compile and correct rates cover the original program and its variants. Pooled over the five runs, the
   original counts once (14,519 programs per translator); each run's rate includes it. Violations and verdicts
   treat the original separately.
-
 - Variants of one application are not independent, so CIs resample applications (or
   application-translator pairs for the violation rate): 10,000 resamples, seed 1.
 - Verdicts are paired per application, so verdict changes use an exact McNemar test.
 - Translators are compared on per-application correctness (mean over the five runs), with
   applications as blocks.
+- The pairwise Wilcoxon signed-rank tests are two-sided and use the 16 applications as pairs.
+  Applications where both translators have the same correctness (zero differences) are discarded,
+  and the p-value uses the normal approximation, because the exact test is not available with zero
+  differences. The summary reports the number of non-zero differences for each comparison.
 - Variability across runs is reported descriptively for each pair with both correct and
   incorrect translations (share of correct translations per run and its range). No
   significance test is applied, because translations from one mutation run share mutation
