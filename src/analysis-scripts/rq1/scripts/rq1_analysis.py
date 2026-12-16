@@ -27,7 +27,7 @@ Outputs (results/):
   rq1_table.tex      Table rq1 (per-application results)
   rq1_per_app.csv    per-application results
   mr_violations.csv  metamorphic relation violations per application-translator pair
-  rq1_long.csv       per-run counts (input to rq1_glmm.R)
+  rq1_long.csv       per-run counts in long format
 
 Usage: python3 scripts/rq1_analysis.py   (run from the rq1/ directory)
 """
@@ -237,13 +237,18 @@ pa = {t: [st.mean([k / n for k, n in zip(prog[(t, a)]["correct"], prog[(t, a)]["
       for t in TRANSLATORS}
 fr = friedmanchisquare(*pa.values())
 pairs = [(TRANSLATORS[0], TRANSLATORS[1]), (TRANSLATORS[0], TRANSLATORS[2]), (TRANSLATORS[1], TRANSLATORS[2])]
-ps = [wilcoxon(pa[x], pa[y]).pvalue for x, y in pairs]
+# Two-sided Wilcoxon signed-rank test over the 16 applications; zero differences
+# are discarded, and the normal approximation is used (the exact test is not
+# available with zero differences).
+ps = [wilcoxon(pa[x], pa[y], zero_method="wilcox", alternative="two-sided", method="approx").pvalue
+      for x, y in pairs]
+nz = [sum(1 for u, v in zip(pa[x], pa[y]) if u != v) for x, y in pairs]
 R["translator_comparison"] = {
     "mean_per_application_correctness": {t: round(st.mean(v), 4) for t, v in pa.items()},
     "friedman_chi2": round(fr.statistic, 3), "friedman_p": round(fr.pvalue, 4),
-    "pairwise": [{"a": x, "b": y, "wilcoxon_p": round(p, 4), "holm_p": round(h, 4), "A12": round(a12(pa[x], pa[y]), 3)}
-                 for (x, y), p, h in zip(pairs, ps, holm(ps))],
-    "mixed_model": "results/rq1_glmm.txt (scripts/rq1_glmm.R)",
+    "pairwise": [{"a": x, "b": y, "wilcoxon_p": round(p, 4), "holm_p": round(h, 4), "nonzero_differences": n,
+                  "A12": round(a12(pa[x], pa[y]), 3)}
+                 for (x, y), p, h, n in zip(pairs, ps, holm(ps), nz)],
 }
 
 # ------------------------------------------ 5. variability across runs (descriptive)
@@ -376,8 +381,8 @@ L += ["", "## Metamorphic relation violations", "",
                                                           R["translator_comparison"]["mean_per_application_correctness"].items()),
       f"- Friedman: chi2(2) = {R['translator_comparison']['friedman_chi2']}, p = {R['translator_comparison']['friedman_p']}"]
 for p in R["translator_comparison"]["pairwise"]:
-    L.append(f"- {p['a']} vs {p['b']}: Wilcoxon p = {p['wilcoxon_p']}, Holm p = {p['holm_p']}, A12 = {p['A12']}")
-L.append("- Mixed-effects model: results/rq1_glmm.txt")
+    L.append(f"- {p['a']} vs {p['b']}: Wilcoxon p = {p['wilcoxon_p']}, Holm p = {p['holm_p']}, "
+             f"non-zero differences = {p['nonzero_differences']} of {len(APPS)}, A12 = {p['A12']}")
 h = R["run_variability"]
 L += ["", "## Variability across mutation runs (descriptive)", "",
       f"- Pairs with both correct and incorrect translations over the five runs: {h['pairs_with_correct_and_incorrect']}",
