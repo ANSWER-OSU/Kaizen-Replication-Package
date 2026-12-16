@@ -18,7 +18,7 @@ Reproduces the RQ1 text and Fig. 8, and the "excluding assert" numbers in the Th
 
 | Script | Computes |
 |---|---|
-| `rq1_analysis.py` | Compile and correct rates with 95% cluster-bootstrap CIs; conventional and Kaizen verdicts (exact McNemar test); metamorphic relation violations, also without assert; translator comparison (Friedman test, two-sided Wilcoxon signed-rank tests with Holm adjustment, Vargha-Delaney A12); variability across mutation runs (per-run correctness and ranges, descriptive); Fig. 8. |
+| `rq1_analysis.py` | Compile and correct rates with 95% cluster-bootstrap CIs; conventional and Kaizen verdicts (exact McNemar test); metamorphic relation violations, also without assert; correctness, compile rates, and violations without nlll (sensitivity to its mismatched tolerances); translator comparison (Friedman test, two-sided Wilcoxon signed-rank tests with Holm adjustment, Vargha-Delaney A12); variability across mutation runs (per-run correctness and ranges, descriptive); Fig. 8. |
 
 ## Outputs (`results/`)
 
