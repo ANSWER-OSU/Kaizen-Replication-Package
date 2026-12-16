@@ -232,6 +232,20 @@ with open(RES / "mr_violations.csv", "w", newline="") as f:
     w.writeheader()
     w.writerows(mr_rows)
 
+# ----------------------------- 3b. sensitivity: excluding nlll (Threats to Validity)
+# nlll's OpenMP verification uses a stricter tolerance (0.1) than its CUDA
+# verification (1.0), so a translation may fail although it is no less accurate.
+NO_NLLL = [a for a in APPS if a != "nlll"]
+R["rates_without_nlll"] = {}
+for t in TRANSLATORS:
+    T = sum(P(t, a, "translated") for a in NO_NLLL)
+    C = sum(P(t, a, "compiled") for a in NO_NLLL)
+    K = sum(P(t, a, "correct") for a in NO_NLLL)
+    R["rates_without_nlll"][t] = {"programs_translated": T, "compile_rate": round(C / T, 6),
+                                  "correct_rate": round(K / T, 6),
+                                  "incorrect_among_compiled": round((C - K) / C, 6) if C else None}
+R["metamorphic_relation_without_nlll"], _ = mr(NO_NLLL, ci=False)
+
 # ----------------------------------------------- 4. translator differences
 pa = {t: [st.mean([k / n for k, n in zip(prog[(t, a)]["correct"], prog[(t, a)]["translated"])]) for a in APPS]
       for t in TRANSLATORS}
@@ -376,6 +390,12 @@ L += ["", "## Metamorphic relation violations", "",
       f"in {m['reverse_pairs']} pairs; most: " + "; ".join(f"{r['translator']} on {r['application']}: {r['reverse_cases']:,}" for r in rev),
       f"- Excluding assert (Threats to Validity): {mw['pairs_with_violation']} of {mw['eligible_pairs']} pairs with violations; "
       f"{mw['violating_variants']:,} of {mw['variants_in_eligible_pairs']:,} variants ({pct(mw['violation_rate'])})",
+      "- Excluding nlll (Threats to Validity): correct " + ", ".join(
+          f"{t} {pct(R['rates_without_nlll'][t]['correct_rate'])}" for t in TRANSLATORS)
+      + "; compile " + ", ".join(f"{t} {pct(R['rates_without_nlll'][t]['compile_rate'])}" for t in TRANSLATORS)
+      + f"; violations in {R['metamorphic_relation_without_nlll']['pairs_with_violation']} of "
+        f"{R['metamorphic_relation_without_nlll']['eligible_pairs']} pairs, "
+        f"{pct(R['metamorphic_relation_without_nlll']['violation_rate'])} of variants",
       "", "## Translator comparison (per-application correctness, mean over runs)", "",
       "- Mean per-application correctness: " + ", ".join(f"{t} {pct(v)}" for t, v in
                                                           R["translator_comparison"]["mean_per_application_correctness"].items()),
