@@ -26,7 +26,6 @@ deterministic (the bootstrap uses a fixed seed), so the outputs match the files 
 | Paper | Output | Script |
 |---|---|---|
 | RQ1 text, Fig. 8 | `rq1/results/rq1_summary.md`, `rq1/results/rq1_table.tex` | `rq1/scripts/rq1_analysis.py` |
-| RQ1 mixed-model odds ratio | `rq1/results/rq1_glmm.txt` | `rq1/scripts/rq1_glmm.R` |
 | Threats: excluding assert | `rq1/results/rq1_summary.md` (Metamorphic relation violations) | `rq1/scripts/rq1_analysis.py` |
 | RQ2 text, Fig. 9 | `rq2/results/rq2_summary.md`, `rq2/results/rq2_table.tex` | `rq2/scripts/rq2_analysis.py` |
 | RQ3 text, Fig. 10 | `rq3/results/rq3_summary.md`, `rq3/results/rq3_table.tex` | `rq3/scripts/rq3_analysis.py` |
