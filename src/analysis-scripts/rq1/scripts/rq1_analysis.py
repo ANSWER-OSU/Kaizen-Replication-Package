@@ -7,12 +7,15 @@ Reproduces Table~\\ref{tab:rq1} and every RQ1 number in the paper, and the
 
 Inputs (data/):
   kaizen_variant_results.tsv    per translator, application, and mutation run:
-                                unique variants translated, translations that
+                                unique programs translated, translations that
                                 compile, and translations that are correct
-                                (same verdict as the CUDA variant on every
+                                (same verdict as the CUDA program on every
                                 manual test input and generated input).
-                                Variants only; the original program is not
-                                included.
+                                Each mutation run includes the original program
+                                (main-000.cpp) once alongside that run's
+                                mutated variants; the script subtracts the
+                                original per run so it is counted once rather
+                                than 5x/6x across runs.
   original_program_results.csv  per translator and application: outcome of the
                                 original program and its translation.
   cuda_failure_variants.tsv     per translator, application, and mutation run:
@@ -94,10 +97,19 @@ def load_originals():
     return orig
 
 
-data, orig = load_variants(), load_originals()
+raw, orig = load_variants(), load_originals()
 APPS = sorted({a for (_, a) in orig}, key=str.lower)
-assert len(APPS) == 16 and all((t, a) in data for t in TRANSLATORS for a in APPS)
-for d in data.values():
+assert len(APPS) == 16 and all((t, a) in raw for t in TRANSLATORS for a in APPS)
+# Each run in kaizen_variant_results.tsv already includes the original program
+# (main-000.cpp) once. Subtract the original per run to obtain mutated variants
+# only (data), while keeping per-run totals (prog = original + run's variants)
+# equal to raw so the original is counted once per run and once when pooled.
+O = lambda t, a: {"translated": 1, "compiled": int(orig[(t, a)]["compiles"]), "correct": int(orig[(t, a)]["correct"])}
+prog = {(t, a): {k: list(raw[(t, a)][k]) for k in ("translated", "compiled", "correct")}
+        for t in TRANSLATORS for a in APPS}
+data = {(t, a): {k: [x - O(t, a)[k] for x in raw[(t, a)][k]] for k in ("translated", "compiled", "correct")}
+        for t in TRANSLATORS for a in APPS}
+for d in (*prog.values(), *data.values()):
     for tr, co, ok in zip(d["translated"], d["compiled"], d["correct"]):
         assert 0 <= ok <= co <= tr
 # Applications in which at least one CUDA program (the original or a variant)
@@ -106,13 +118,11 @@ CUDA_FAIL_APPS = sorted({a for (t, a), o in orig.items() if o["cuda_fails_genera
                         {r["application"] for r in csv.DictReader(open(DATA / "cuda_failure_variants.tsv"), delimiter="\t")
                          if any(int(r[f"run{i}"]) for i in range(1, RUNS + 1))}, key=str.lower)
 
-S = lambda t, a, k: sum(data[(t, a)][k])          # variants only (used for violations and verdicts)
-# Programs = the original program and its variants. Each mutation run tests the
-# original and that run's variants; pooled over runs, the original counts once.
-O = lambda t, a: {"translated": 1, "compiled": int(orig[(t, a)]["compiles"]), "correct": int(orig[(t, a)]["correct"])}
+S = lambda t, a, k: sum(data[(t, a)][k])          # mutated variants only (used for violations and verdicts)
+# Programs = the original program and its mutated variants. Each mutation run
+# tests the original and that run's variants; pooled over runs, the original
+# counts once.
 P = lambda t, a, k: S(t, a, k) + O(t, a)[k]
-prog = {(t, a): {k: [x + O(t, a)[k] for x in data[(t, a)][k]] for k in ("translated", "compiled", "correct")}
-        for t in TRANSLATORS for a in APPS}
 rng = random.Random(SEED)
 R = {"settings": {"bootstrap_seed": SEED, "bootstrap_resamples": B, "applications": APPS, "mutation_runs": RUNS},
      "applications_marked_with_asterisk": CUDA_FAIL_APPS}

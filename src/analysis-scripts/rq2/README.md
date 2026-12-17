@@ -23,7 +23,7 @@ inputs, Full Kaizen vs. Kaizen-II that of the program variants, and Full Kaizen 
 
 | File | Contents |
 |---|---|
-| `ablation_results.tsv` | Per configuration and translator: translations that compile and translations that are correct, out of 16 original programs or, for variants, as an average per mutation run out of 2,900. Fig. 9 takes the variant rows "compiled" and "source transformations only" from this file. |
+| `ablation_results.tsv` | Per configuration and translator: translations that compile and translations that are correct, out of 16 original programs or, as an average per mutation run out of 2,900 (including the 16 original programs once per run). Fig. 9 takes the per-run "compiled" and "source transformations only" counts from this file and subtracts 4 copies of the original programs so each original counts once across the 5 runs (14,439 total programs). |
 | `original_program_results.csv` | Copy of `rq1/data/original_program_results.csv` (original-program rows of Fig. 9). |
 | `kaizen_variant_results.tsv` | Copy of `rq1/data/kaizen_variant_results.tsv` (Kaizen row of Fig. 9, and which pairs only source transformations expose). |
 

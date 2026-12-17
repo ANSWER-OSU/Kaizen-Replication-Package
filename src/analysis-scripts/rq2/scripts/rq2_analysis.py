@@ -47,7 +47,7 @@ for r in csv.DictReader(open(DATA / "original_program_results.csv")):
         correct=f["omp_compiles"] and f["omp_passes_developer_and_generated_inputs"])
 APPS = sorted({a for _, a in orig}, key=str.lower)
 
-var, llm = {}, None
+raw, llm = {}, None
 for r in list(csv.reader(open(DATA / "kaizen_variant_results.tsv"), delimiter="\t"))[2:]:
     if not any(c.strip() for c in r):
         continue
@@ -55,16 +55,30 @@ for r in list(csv.reader(open(DATA / "kaizen_variant_results.tsv"), delimiter="\
         llm = NAMES[r[0].strip()]
     cols = [r[s:s + RUNS] for s in (12, 19, 26)]
     if all(x.strip() not in ("N/A", "") for c in cols for x in c):
-        var[(llm, r[1].strip())] = [[int(float(x)) for x in c] for c in cols]   # translated, compiled, correct
+        raw[(llm, r[1].strip())] = [[int(float(x)) for x in c] for c in cols]   # translated, compiled, correct
+
+# Each run in kaizen_variant_results.tsv already includes the original program
+# (main-000.cpp) once. Subtract the original per run for mutated variants only
+# (var), while keeping per-run raw totals to compare apples-to-apples with
+# ablation_results.tsv (whose per-run totals of 2,900 also include main-000.cpp).
+var = {}
+for t in TRANSLATORS:
+    for a in APPS:
+        o = orig[(t, a)]
+        o_vec = (1, int(o["compiles"]), int(o["correct"]))
+        var[(t, a)] = [[x - ov for x in col] for col, ov in zip(raw[(t, a)], o_vec)]
+        for tr, co, ok in zip(*var[(t, a)]):
+            assert 0 <= ok <= co <= tr
 
 # ------------------------------------------------------------- the table
 # Original programs (out of 16): compiled; conventional (manual test inputs);
-# both inputs (manual and generated). Variants (average per mutation run):
+# both inputs (manual and generated). Per-run counts (average over 5 runs,
+# including the 16 original programs to match ablation_results.tsv's 2,900):
 # compiled and source transformations only from the ablation table; Kaizen from
-# the RQ1 data (correct variant translations over five runs / 5).
+# the RQ1 data (correct translations per run over five runs / 5).
 R = {"table": {}, "consistency": {}}
 for t in TRANSLATORS:
-    kaizen_correct = sum(sum(var[(t, a)][2]) for a in APPS) / RUNS
+    kaizen_correct = sum(sum(raw[(t, a)][2]) for a in APPS) / RUNS
     R["table"][t] = {
         "originals_compiled": sum(orig[(t, a)]["compiles"] for a in APPS),
         "conventional": sum(orig[(t, a)]["manual"] for a in APPS),
@@ -78,7 +92,7 @@ for t in TRANSLATORS:
     R["consistency"][t] = {
         "kaizen_ablation_table": abl[("kaizen", t)]["correct"], "kaizen_rq1_data": kaizen_correct,
         "variants_compiled_ablation_table": abl[("mutation_only", t)]["compiled"],
-        "variants_compiled_rq1_data": sum(sum(var[(t, a)][1]) for a in APPS) / RUNS,
+        "variants_compiled_rq1_data": sum(sum(raw[(t, a)][1]) for a in APPS) / RUNS,
         "conventional_ablation_table": abl[("conventional", t)]["correct"],
         "conventional_rq1_data": R["table"][t]["conventional"],
     }
@@ -123,19 +137,20 @@ json.dump(R, open(RES / "rq2_results.json", "w"), indent=2)
 
 # ------------------------------------------------------------ LaTeX figure
 # Kaizen and three ablated configurations. Rows with program variants also include
-# the 16 original programs. Compilability depends only on the programs; correctness
-# also on the inputs. Kaizen-I correctness uses the ablation table's per-run count of
-# variant translations that pass the manual test inputs (x5 runs).
+# the 16 original programs once (not once per run). Compilability depends only on
+# the programs; correctness also on the inputs. Kaizen-I correctness uses the
+# ablation table's per-run count (which includes the originals once per run),
+# subtracting (RUNS - 1) copies of the original programs so each original counts once.
 from decimal import Decimal, ROUND_HALF_UP
 T = R["table"]
 num = lambda n: f"{n:,}".replace(",", "{,}")
 pct = lambda x: str(Decimal(repr(x)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
-VARIANTS = sum(var[(TRANSLATORS[0], a)][0][i] for a in APPS for i in range(RUNS))   # 14,503 over five runs
-N_ALL = VARIANTS + 16
+VARIANTS = sum(var[(TRANSLATORS[0], a)][0][i] for a in APPS for i in range(RUNS))   # 14,423 mutated variants over five runs
+N_ALL = VARIANTS + 16                                                              # 14,439 programs (original counted once)
 def configs(t):
     co = sum(sum(var[(t, a)][1]) for a in APPS) + T[t]["originals_compiled"]
     ok = sum(sum(var[(t, a)][2]) for a in APPS) + T[t]["originals_both_inputs"]
-    ok_manual = RUNS * T[t]["source_transformations_only"] + T[t]["conventional"]
+    ok_manual = RUNS * T[t]["source_transformations_only"] - (RUNS - 1) * T[t]["conventional"]
     oc = T[t]["originals_compiled"]
     return {"full": (100 * co / N_ALL, 100 * ok / N_ALL),
             "kaizen_i": (100 * co / N_ALL, 100 * ok_manual / N_ALL),
